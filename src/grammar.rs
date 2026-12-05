@@ -32,6 +32,8 @@ impl Grammar {
             ("CMD", "DECL"),
             ("CMD", "ATRIB"),
             ("CMD", "IF_STMT"),
+            // Diferencial: comando while (nao altera as demais producoes).
+            ("CMD", "WHILE_STMT"),
             ("DECL", "TIPO id ;"),
             ("TIPO", "int"),
             ("TIPO", "float"),
@@ -40,6 +42,7 @@ impl Grammar {
             ("IF_STMT", "if ( COND ) { CMDS } SENAO"),
             ("SENAO", "else { CMDS }"),
             ("SENAO", EPSILON),
+            ("WHILE_STMT", "while ( COND ) { CMDS }"),
             ("COND", "E OP_REL E"),
             ("OP_REL", "=="),
             ("OP_REL", "!="),
@@ -56,6 +59,8 @@ impl Grammar {
             ("F", "( E )"),
             ("F", "id"),
             ("F", "num"),
+            // Trabalho 3: literal de caractere para atribuicoes ao tipo char.
+            ("F", "char_lit"),
         ];
         Self::from_rules("PROG", &rules)
     }
@@ -236,7 +241,10 @@ mod tests {
         let g = Grammar::java_subset().unwrap();
         assert_eq!(
             g.first["F"],
-            ["(", "id", "num"].into_iter().map(str::to_string).collect()
+            ["(", "char_lit", "id", "num"]
+                .into_iter()
+                .map(str::to_string)
+                .collect()
         );
         assert!(g.first["CMDS"].contains(EPSILON));
         assert!(g.follow["E"].contains(")"));
@@ -248,7 +256,7 @@ mod tests {
         let g = Grammar::java_subset().unwrap();
         assert_eq!(
             g.table.get(&("TIPO".into(), "int".into())).copied(),
-            Some(7)
+            Some(8)
         );
         assert!(g.table.contains_key(&("E'".into(), ";".into())));
     }
