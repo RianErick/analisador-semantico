@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Analisador Sintático LL(1)</title>
+  <title>Análise Semântica e TAC</title>
   <style>
     :root {
       --paper: #e9f0f2;
@@ -86,18 +86,19 @@
 <body>
   <header>
     <div class="masthead">
-      <div><h1>Analisador Sintático LL(1)</h1><p class="subtitle">Trabalho 2 · Rust · gramática Java simplificada</p></div>
-      <div class="legend">PILHA → ENTRADA → AÇÃO<br>FIRST · FOLLOW · TABELA M</div>
+      <div><h1>Análise Semântica e Código de Três Endereços</h1><p class="subtitle">Trabalho 3 · Rust · SDT sobre a árvore do LL(1)</p></div>
+      <div class="legend">LÉXICO → LL(1) → SEMÂNTICA → TAC<br>SÍMBOLOS · TIPOS · QUÁDRUPLAS</div>
     </div>
   </header>
   <main>
     <div class="toolbar">
-      <button class="btn example" data-example="success">Exemplo 1 · sucesso</button>
-      <button class="btn example" data-example="table">Exemplo 2 · erro na tabela</button>
-      <button class="btn example" data-example="stack">Exemplo 3 · erro na pilha</button>
+      <button class="btn example" data-example="success">Exemplo 1 · sucesso e TAC</button>
+      <button class="btn example" data-example="scope">Exemplo 2 · erro de escopo</button>
+      <button class="btn example" data-example="types">Exemplo 3 · erro de tipos</button>
+      <button class="btn example" data-example="loop">Extra · while e char</button>
       <label class="file-label" for="file">Abrir .java</label><input id="file" type="file" accept=".java,text/plain">
-      <span class="filename" id="filename">Exemplo1_Sucesso.java</span>
-      <button class="btn primary" id="analyze">Analisar programa</button>
+      <span class="filename" id="filename">Exemplo1_SucessoTAC.java</span>
+      <button class="btn primary" id="analyze">Compilar</button>
     </div>
     <section class="workspace">
       <div class="editor">
@@ -107,57 +108,35 @@
       <div class="results">
         <div id="verdict" class="verdict idle"><strong>Aguardando análise</strong><span class="counts">edite ou escolha um exemplo</span></div>
         <nav aria-label="Resultados">
-          <button class="tab active" data-tab="trace">Trace</button>
+          <button class="tab active" data-tab="symbols">Tabela de Símbolos</button>
+          <button class="tab" data-tab="semantic">Veredito semântico</button>
+          <button class="tab" data-tab="tac">TAC</button>
+          <button class="tab" data-tab="quads">Quádruplas</button>
+          <button class="tab" data-tab="errors">Erros léxicos/sintáticos</button>
           <button class="tab" data-tab="tokens">Tokens</button>
-          <button class="tab" data-tab="errors">Erros</button>
+          <button class="tab" data-tab="trace">Trace LL(1)</button>
           <button class="tab" data-tab="sets">FIRST / FOLLOW</button>
           <button class="tab" data-tab="table">Tabela M</button>
           <button class="tab" data-tab="tree">Árvore</button>
           <button class="tab" data-tab="productions">Produções</button>
         </nav>
-        <div id="panel"><div class="empty">Clique em <b>Analisar programa</b> para acompanhar a pilha e consultar todos os resultados.</div></div>
+        <div id="panel"><div class="empty">Clique em <b>Compilar</b> para ver a tabela de símbolos, o veredito semântico e o código de três endereços.</div></div>
       </div>
     </section>
   </main>
   <script>
     const examples = {
-      success: `public class TesteSucesso {
-    public static void main() {
-        int a;
-        int b;
-        float resultado;
-        a = 10;
-        b = (a + 5) * 2;
-        if (b > 20) {
-            resultado = b / 2.5;
-        } else {
-            resultado = a - 1;
-        }
-    }
-}`,
-      table: `public class TesteErroTabela {
-    public static void main() {
-        int a;
-        int b;
-        a = 10;
-        b = (a + );
-    }
-}`,
-      stack: `public class TesteErroPilha {
-    public static void main() {
-        int a;
-        int b;
-        a = (10 + 5;
-        b = 2;
-    }
-}`
+      success: "// Exemplo 1: Programa sintaticamente correto\npublic class TesteSucesso {\n    public static void main() {\n        int a;\n        int b;\n        float resultado;\n\n        a = 10;\n        b = (a + 5) * 2;\n\n        if (b > 20) {\n            resultado = b / 2.5;\n        } else {\n            resultado = a - 1;\n        }\n    }\n}",
+      scope: "public class TesteErroEscopo {\n    public static void main() {\n        int a;\n        float a;\n        a = b + 10;\n    }\n}",
+      types: "public class TesteErroTipos {\n    public static void main() {\n        int x;\n        char y;\n\n        x = 10.5;\n        y = 2 * x;\n    }\n}",
+      loop: "// Diferencial: while, char_lit e coercao em condicao\npublic class TesteWhile {\n    public static void main() {\n        int i;\n        float soma;\n        char status;\n\n        i = 0;\n        soma = 0;\n        status = 'A';\n\n        while (i < 5) {\n            soma = soma + i * 1.5;\n            i = i + 1;\n        }\n\n        if (soma > 10) {\n            status = 'B';\n        }\n    }\n}"
     };
-    const names = { success: "Exemplo1_Sucesso.java", table: "Exemplo2_ErroTabela.java", stack: "Exemplo3_ErroPilha.java" };
+    const names = {success: "Exemplo1_SucessoTAC.java", scope: "Exemplo2_ErroEscopo.java", types: "Exemplo3_ErroTipos.java", loop: "Exemplo4_WhileChar.java"};
     const source = document.querySelector("#source");
     const panel = document.querySelector("#panel");
     const verdict = document.querySelector("#verdict");
     const filename = document.querySelector("#filename");
-    let data = null, activeTab = "trace";
+    let data = null, activeTab = "symbols";
     source.value = examples.success;
 
     document.querySelectorAll(".example").forEach(button => button.onclick = () => {
@@ -176,23 +155,36 @@
 
     async function analyze() {
       verdict.className = "verdict idle";
-      verdict.innerHTML = `<strong>Analisando…</strong><span class="counts">léxico → tabela M → pilha</span>`;
+      verdict.innerHTML = `<strong>Compilando…</strong><span class="counts">léxico → LL(1) → semântica → TAC</span>`;
       try {
         const response = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: source.value }) });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         data = await response.json();
-        verdict.className = `verdict ${data.accepted ? "ok" : "bad"}`;
-        verdict.innerHTML = `<strong>${data.accepted ? "Aceito com sucesso" : "Programa rejeitado"}</strong><span class="counts">${data.tokens.length} tokens · ${data.trace.length} passos · ${data.errors.length} erro(s)</span>`;
+        const ok = data.accepted && data.semantic_ok;
+        verdict.className = `verdict ${ok ? "ok" : "bad"}`;
+        const title = !data.accepted ? "Rejeitado na análise léxica/sintática" : ok ? "Aprovado · TAC gerado" : "Reprovado na análise semântica";
+        const detail = !data.accepted ? `${data.errors.length} erro(s) léxico/sintático(s) · semântica não executada` : `${data.symbols.length} variável(is) · ${data.semantic_errors.length} erro(s) semântico(s) · ${data.tac.length} instrução(ões) TAC`;
+        verdict.innerHTML = `<strong>${title}</strong><span class="counts">${detail}</span>`;
+        if (!data.accepted) selectTab("errors"); else if (!ok) selectTab("semantic");
         render();
       } catch (error) {
         verdict.className = "verdict bad"; verdict.innerHTML = `<strong>Falha ao analisar</strong><span class="counts">${escapeHtml(error.message)}</span>`;
       }
     }
+    function selectTab(name) {
+      document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.tab === name));
+      activeTab = name;
+    }
     function render() {
       if (!data) return;
+      const notRun = `<div class="empty">A análise semântica não foi executada porque o programa tem erros léxicos ou sintáticos. Veja a aba <b>Erros léxicos/sintáticos</b>.</div>`;
+      if (activeTab === "symbols") panel.innerHTML = !data.accepted ? notRun : data.symbols.length ? table(["Lexema", "Tipo", "Width (bytes)", "Offset", "Linha"], data.symbols.map(x => [x.lexeme, x.type, x.width, x.offset, x.line])) + `<p class="counts">Memória total: ${data.symbols.reduce((a, x) => a + x.width, 0)} bytes</p>` : `<div class="empty">Nenhuma variável declarada.</div>`;
+      if (activeTab === "semantic") panel.innerHTML = !data.accepted ? notRun : data.semantic_errors.length ? `<div class="error-list">${data.semantic_errors.map(x => `<div class="error-item"><b>Linha ${x.line}, coluna ${x.column} · Erro Semântico</b><p>${escapeHtml(x.message)}</p></div>`).join("")}</div>` : `<div class="empty"><b>APROVADO.</b> Nenhum erro semântico: escopo e tipos estão corretos, então o código de três endereços foi gerado.</div>`;
+      if (activeTab === "tac") panel.innerHTML = data.tac.length ? `<pre>${escapeHtml(data.tac.map(x => x.endsWith(":") ? x : "    " + x).join("\n"))}</pre>` : `<div class="empty">TAC não gerado: ele só é emitido para programas sem erros léxicos, sintáticos ou semânticos.</div>`;
+      if (activeTab === "quads") panel.innerHTML = data.quads.length ? table(["#", "op", "arg1", "arg2", "resultado"], data.quads.map((x, i) => [`(${i})`, x.op, x.arg1, x.arg2, x.result])) : `<div class="empty">Quádruplas não geradas: o programa não foi aprovado.</div>`;
       if (activeTab === "trace") panel.innerHTML = table(["#", "Pilha (topo à direita)", "Entrada", "Ação"], data.trace.map((x, i) => [i + 1, x.stack, x.input, x.action]), row => row[3].startsWith("ERRO") ? "action-error" : "");
       if (activeTab === "tokens") panel.innerHTML = table(["#", "Tipo", "Lexema", "Terminal", "Linha", "Coluna"], data.tokens.map((x, i) => [i + 1, x.kind, x.lexeme, x.terminal, x.line, x.column]));
-      if (activeTab === "errors") panel.innerHTML = data.errors.length ? `<div class="error-list">${data.errors.map(x => `<div class="error-item"><b>Linha ${x.line}, coluna ${x.column}</b><p>${escapeHtml(x.message)}</p></div>`).join("")}</div>` : `<div class="empty">Nenhum erro sintático encontrado. A pilha e a entrada chegaram juntas ao marcador <b>$</b>.</div>`;
+      if (activeTab === "errors") panel.innerHTML = data.errors.length ? `<div class="error-list">${data.errors.map(x => `<div class="error-item"><b>Linha ${x.line}, coluna ${x.column}</b><p>${escapeHtml(x.message)}</p></div>`).join("")}</div>` : `<div class="empty">Nenhum erro léxico ou sintático. A pilha e a entrada chegaram juntas ao marcador <b>$</b>.</div>`;
       if (activeTab === "sets") panel.innerHTML = `<h3>FIRST</h3>${setGrid(data.first)}<h3>FOLLOW</h3>${setGrid(data.follow)}`;
       if (activeTab === "table") panel.innerHTML = table(["Não-terminal", "Lookahead", "Produção", "Regra"], data.table.map(x => [x.nonterminal, x.terminal, `P${String(x.production).padStart(2,"0")}`, x.rule]));
       if (activeTab === "tree") panel.innerHTML = `<pre>${escapeHtml(data.tree)}</pre>`;

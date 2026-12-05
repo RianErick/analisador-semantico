@@ -9,6 +9,7 @@ use tower_http::cors::CorsLayer;
 use crate::grammar::Grammar;
 use crate::lexer::Lexer;
 use crate::parser::{Parser, SyntaxError, TraceStep};
+use crate::semantic::{Analyzer, Quad, SemanticError, Symbol};
 use crate::token::Token;
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
@@ -44,6 +45,13 @@ struct TableCellView {
 
 #[derive(Serialize)]
 struct AnalyzeResponse {
+    /// "sintatico" quando parou no LL(1); "semantico" quando a SDT foi executada.
+    phase: &'static str,
+    semantic_ok: bool,
+    symbols: Vec<Symbol>,
+    semantic_errors: Vec<SemanticError>,
+    tac: Vec<String>,
+    quads: Vec<Quad>,
     accepted: bool,
     tokens: Vec<TokenView>,
     errors: Vec<SyntaxError>,
@@ -64,6 +72,9 @@ async fn analyze(Json(request): Json<AnalyzeRequest>) -> Json<AnalyzeResponse> {
     let tokens = Lexer::analyze(&request.source);
     let result = Parser::new(&grammar).parse(&tokens);
     let tree = result.preorder_tree();
+    let semantic = result
+        .accepted
+        .then(|| Analyzer::analyze(&result.tree, &tokens));
     let token_views = tokens.iter().map(token_view).collect();
     let productions = grammar
         .productions
@@ -90,6 +101,19 @@ async fn analyze(Json(request): Json<AnalyzeRequest>) -> Json<AnalyzeResponse> {
         .collect();
 
     Json(AnalyzeResponse {
+        phase: if semantic.is_some() {
+            "semantico"
+        } else {
+            "sintatico"
+        },
+        semantic_ok: semantic.as_ref().is_some_and(|s| s.ok()),
+        tac: semantic.as_ref().map(|s| s.tac_lines()).unwrap_or_default(),
+        quads: semantic.as_ref().map(|s| s.quads()).unwrap_or_default(),
+        symbols: semantic
+            .as_ref()
+            .map(|s| s.symbols.clone())
+            .unwrap_or_default(),
+        semantic_errors: semantic.map(|s| s.errors).unwrap_or_default(),
         accepted: result.accepted,
         tokens: token_views,
         errors: result.errors,
