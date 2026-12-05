@@ -6,6 +6,7 @@ pub enum TokenKind {
     Identifier,
     Integer,
     Float,
+    CharLiteral,
     Operator,
     Delimiter,
     Error,
@@ -35,6 +36,7 @@ impl Token {
         match self.kind {
             TokenKind::Identifier => "id".into(),
             TokenKind::Integer | TokenKind::Float => "num".into(),
+            TokenKind::CharLiteral => "char_lit".into(),
             TokenKind::Eof => "$".into(),
             _ => self.lexeme.clone(),
         }

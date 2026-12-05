@@ -40,7 +40,16 @@ impl Lexer {
             let text = self.take_while(|c| c.is_ascii_alphanumeric() || c == '_');
             let kind = if matches!(
                 text.as_str(),
-                "public" | "class" | "static" | "void" | "int" | "float" | "char" | "if" | "else"
+                "public"
+                    | "class"
+                    | "static"
+                    | "void"
+                    | "int"
+                    | "float"
+                    | "char"
+                    | "if"
+                    | "else"
+                    | "while"
             ) {
                 TokenKind::Keyword
             } else {
@@ -60,6 +69,10 @@ impl Lexer {
             return Token::new(kind, text, line, column);
         }
 
+        if ch == '\'' {
+            return self.char_literal(line, column);
+        }
+
         let first = self.advance().unwrap();
         let mut text = first.to_string();
         if matches!(first, '=' | '!') && self.peek() == Some('=') {
@@ -76,6 +89,31 @@ impl Lexer {
             TokenKind::Error
         };
         Token::new(kind, text, line, column)
+    }
+
+    /// Literal de caractere: 'a' ou um escape simples como '\n'.
+    fn char_literal(&mut self, line: usize, column: usize) -> Token {
+        let mut text = String::from(self.advance().unwrap());
+        match self.peek() {
+            Some('\\') => {
+                text.push(self.advance().unwrap());
+                if let Some(c) = self.peek().filter(|c| *c != '\n') {
+                    text.push(c);
+                    self.advance();
+                }
+            }
+            Some(c) if c != '\'' && c != '\n' => {
+                text.push(c);
+                self.advance();
+            }
+            _ => return Token::new(TokenKind::Error, text, line, column),
+        }
+        if self.peek() == Some('\'') {
+            text.push(self.advance().unwrap());
+            Token::new(TokenKind::CharLiteral, text, line, column)
+        } else {
+            Token::new(TokenKind::Error, text, line, column)
+        }
     }
 
     fn skip_ignored(&mut self) {
@@ -141,6 +179,25 @@ mod tests {
         let tokens = Lexer::analyze("int valor = 2.5;");
         let terminals: Vec<_> = tokens.iter().map(Token::terminal).collect();
         assert_eq!(terminals, ["int", "id", "=", "num", ";", "$"]);
+    }
+
+    #[test]
+    fn recognizes_char_literals_and_while() {
+        let tokens = Lexer::analyze("while (c == 'a') { c = '\\n'; }");
+        let terminals: Vec<_> = tokens.iter().map(Token::terminal).collect();
+        assert_eq!(
+            terminals,
+            [
+                "while", "(", "id", "==", "char_lit", ")", "{", "id", "=", "char_lit", ";", "}",
+                "$"
+            ]
+        );
+    }
+
+    #[test]
+    fn unterminated_char_literal_is_a_lexical_error() {
+        let tokens = Lexer::analyze("c = 'ab';");
+        assert!(tokens.iter().any(|t| t.kind == TokenKind::Error));
     }
 
     #[test]
