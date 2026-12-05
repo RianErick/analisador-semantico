@@ -1,6 +1,7 @@
 mod grammar;
 mod lexer;
 mod parser;
+mod semantic;
 mod token;
 mod web;
 
