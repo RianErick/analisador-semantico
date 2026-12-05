@@ -1,0 +1,11 @@
+[package]
+name = "analisador-semantico"
+version = "1.0.0"
+edition = "2021"
+description = "Analisador semantico e gerador de codigo de tres enderecos (SDT) para um subconjunto de Java"
+
+[dependencies]
+axum = "0.8"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+tower-http = { version = "0.6", features = ["cors"] }
