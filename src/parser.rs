@@ -16,11 +16,14 @@ pub struct SyntaxError {
     pub message: String,
 }
 
+/// No da arvore de derivacao. Folhas terminais guardam o indice do token casado,
+/// usado pela analise semantica para obter lexema, linha e coluna.
 #[derive(Debug)]
-struct TreeNode {
-    symbol: String,
-    lexeme: Option<String>,
-    children: Vec<usize>,
+pub struct TreeNode {
+    pub symbol: String,
+    pub lexeme: Option<String>,
+    pub token: Option<usize>,
+    pub children: Vec<usize>,
 }
 
 #[derive(Debug)]
@@ -28,7 +31,7 @@ pub struct ParseResult {
     pub accepted: bool,
     pub errors: Vec<SyntaxError>,
     pub trace: Vec<TraceStep>,
-    tree: Vec<TreeNode>,
+    pub tree: Vec<TreeNode>,
 }
 
 impl ParseResult {
@@ -85,6 +88,7 @@ impl<'a> Parser<'a> {
         let mut tree = vec![TreeNode {
             symbol: self.grammar.start.clone(),
             lexeme: None,
+            token: None,
             children: vec![],
         }];
         let mut trace = Vec::new();
@@ -123,6 +127,7 @@ impl<'a> Parser<'a> {
                     let item = stack.pop().unwrap();
                     if let Some(node) = item.node {
                         tree[node].lexeme = Some(token.lexeme.clone());
+                        tree[node].token = Some(position);
                     }
                     trace.push(TraceStep {
                         stack: stack_view,
@@ -170,6 +175,7 @@ impl<'a> Parser<'a> {
                         tree.push(TreeNode {
                             symbol: symbol.clone(),
                             lexeme: None,
+                            token: None,
                             children: vec![],
                         });
                         children.push(id);
